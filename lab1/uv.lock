@@ -39,6 +39,7 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/0d/f6/f6ab63fed5cf5e91473ec212b30848a16d08e9e9cdca1d5df497513d2628/line_profiler-5.1.0-cp315-cp315-win_amd64.whl", hash = "sha256:4990a2f1a38ae92e060d6e8ff28b823ed7cd35ec5655c239f5e1671cc6867e58", size = 482162, upload-time = "2026-10-18T22:40:32.705Z" },
 ]
 
+
 [[package]]
 name = "typing-extensions"
 version = "4.16.0"
