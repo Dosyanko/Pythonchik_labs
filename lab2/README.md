@@ -145,3 +145,7 @@ Line #      Hits         Time  Per Hit   % Time  Line Contents
     41         1       4243.0   4243.0      0.0      sys.stdout.write("".join(output))
 
  73.50 seconds - D:\Workaem\kursikdwa\Python\Pythonchik_labs\lab2\src\lab2\main.py:6 - main
+
+
+(Measure-Command { uv run lab2 data\measurements_10m.txt | Out-Null }).TotalSeconds
+использовв эту команду время выходило такое: v1 10.5, v2 9, v3 8.95, но во 2 и 3 версиях вренмя по сути не менялось, просто оно то 9.1, то 8.9 в обоих случаях. За кадром была проверена v0 с чтением не в байт формате и без использования классов, 12.5.
