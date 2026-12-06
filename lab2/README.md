@@ -96,3 +96,52 @@ Line #      Hits         Time  Per Hit   % Time  Line Contents
     42         1       5112.0   5112.0      0.0      sys.stdout.write("".join(output))
 
  72.82 seconds - D:\Workaem\kursikdwa\Python\Pythonchik_labs\lab2\src\lab2\main.py:6 - main
+
+
+-------------v3--------------
+Timer unit: 1e-07 s
+
+Total time: 73.4998 s
+File: D:\Workaem\kursikdwa\Python\Pythonchik_labs\lab2\src\lab2\main.py
+Function: main at line 6
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+     6                                           @profile
+     7                                           def main() -> None:
+     8         1         17.0     17.0      0.0      if len(sys.argv) != 2:
+     9                                                   print("Invalid parameters.", file=sys.stderr)
+    10                                                   sys.exit(1)
+    11                                           
+    12         1          8.0      8.0      0.0      filepath = sys.argv[1]
+    13         1          6.0      6.0      0.0      stats: dict[bytes, StationStats] = {}
+    14                                           
+    15         1          4.0      4.0      0.0      try:
+    16         2       2370.0   1185.0      0.0          with open(filepath, "rb") as f:
+    17  10000001   60903470.0      6.1      8.3              for line in f:
+    18  10000000   54543111.0      5.5      7.4                  idx = line.find(b";")
+    19  10000000   46849282.0      4.7      6.4                  if idx == -1:
+    20                                                               continue
+    21                                           
+    22  10000000   60130655.0      6.0      8.2                  station = line[:idx]
+    23  10000000   91927218.0      9.2     12.5                  temp_val = float(line[idx + 1 :])
+    24                                           
+    25  10000000   69522768.0      7.0      9.5                  st = stats.get(station)
+    26  10000000   46753476.0      4.7      6.4                  if st is None:
+    27       411       9832.0     23.9      0.0                      st = StationStats()
+    28       411       2150.0      5.2      0.0                      stats[station] = st
+    29                                           
+    30  10000000  304316628.0     30.4     41.4                  st.update(temp_val)
+    31                                           
+    32                                               except (FileNotFoundError, IOError, PermissionError) as e:
+    33                                                   print(f"File opening error: {e}", file=sys.stderr)
+    34                                                   sys.exit(1)
+    35                                           
+    36         1         14.0     14.0      0.0      output = []
+    37       412       2634.0      6.4      0.0      for station in sorted(stats.keys()):
+    38       411       1867.0      4.5      0.0          st = stats[station]
+    39       411      28406.0     69.1      0.0          output.append(f"{station.decode('utf-8')};{st.min};{st.mean};{st.max}\n")
+    40                                           
+    41         1       4243.0   4243.0      0.0      sys.stdout.write("".join(output))
+
+ 73.50 seconds - D:\Workaem\kursikdwa\Python\Pythonchik_labs\lab2\src\lab2\main.py:6 - main

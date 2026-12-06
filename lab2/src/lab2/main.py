@@ -1,5 +1,4 @@
 import sys
-
 from .stats import StationStats
 
 
@@ -24,10 +23,9 @@ def main() -> None:
                 st = stats.get(station)
                 if st is None:
                     st = StationStats()
-                    st.update(temp_val)
                     stats[station] = st
-                else:
-                    st.update(temp_val)
+
+                st.update(temp_val)
 
     except (FileNotFoundError, IOError, PermissionError) as e:
         print(f"File opening error: {e}", file=sys.stderr)
