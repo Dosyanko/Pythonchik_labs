@@ -10,8 +10,13 @@ requires-python = ">=3.13"
 dependencies = []
 
 [project.scripts]
-lab2 = "lab2:main"
+lab2 = "lab2:main.main"
 
 [build-system]
 requires = ["uv_build>=0.13.6,<0.14.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "line-profiler>=5.1.0",
+]
