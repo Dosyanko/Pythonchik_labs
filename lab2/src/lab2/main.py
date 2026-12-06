@@ -1,10 +1,8 @@
 import sys
-from line_profiler import profile
 
 from .stats import StationStats
 
 
-@profile
 def main() -> None:
     if len(sys.argv) != 2:
         print("Invalid parameters.", file=sys.stderr)
@@ -21,15 +19,15 @@ def main() -> None:
                     continue
 
                 station = line[:idx]
-                temp_int = int(float(line[idx + 1 :]) * 10)
+                temp_val = float(line[idx + 1 :])
 
                 st = stats.get(station)
                 if st is None:
                     st = StationStats()
-                    st.update(temp_int)
+                    st.update(temp_val)
                     stats[station] = st
                 else:
-                    st.update(temp_int)
+                    st.update(temp_val)
 
     except (FileNotFoundError, IOError, PermissionError) as e:
         print(f"File opening error: {e}", file=sys.stderr)
@@ -38,7 +36,7 @@ def main() -> None:
     output = []
     for station in sorted(stats.keys()):
         st = stats[station]
-        output.append(f"{station.decode('utf-8')};{st.format_tenths()}\n")
+        output.append(f"{station.decode('utf-8')};{st.min};{st.mean};{st.max}\n")
 
     sys.stdout.write("".join(output))
 
