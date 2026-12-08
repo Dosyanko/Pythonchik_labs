@@ -23,7 +23,7 @@ def main() -> None:
 
                 st = stats.get(station)
                 if st is None:
-                    st = StationStats()
+                    st = StationStats(temp_val)
                     stats[station] = st
 
                 st.update(temp_val)
@@ -35,7 +35,7 @@ def main() -> None:
     output = []
     for station in sorted(stats.keys()):
         st = stats[station]
-        output.append(f"{station.decode('utf-8')};{st.min};{st.mean};{st.max}\n")
+        output.append(f"{station.decode('utf-8')};{st.__repr__()}\n")
 
     sys.stdout.write("".join(output))
 

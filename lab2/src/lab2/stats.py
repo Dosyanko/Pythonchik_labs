@@ -14,25 +14,19 @@ def rounding(total: int, count: int) -> int:
 class StationStats:
     __slots__ = ("_min", "_max", "_sum", "_count")
 
-    def __init__(self) -> None:
-        self._min: float | int | None = None
-        self._max: float | int | None = None
-        self._sum: float | int = 0
-        self._count: int = 0
+    def __init__(self, value: float | int) -> None:
+        self._min: float | int = value
+        self._max: float | int = value
+        self._sum: float | int = value
+        self._count: int = 1
 
     def update(self, value: float | int) -> None:
-        if self._count == 0:
+        if value < self._min:
             self._min = value
+        if value > self._max:
             self._max = value
-            self._sum = value
-            self._count = 1
-        else:
-            if value < self._min:
-                self._min = value
-            if value > self._max:
-                self._max = value
-            self._sum += value
-            self._count += 1
+        self._sum += value
+        self._count += 1
 
     def merge(self, other: StationStats) -> None:
         if other._count == 0:
@@ -83,3 +77,5 @@ class StationStats:
         min_v = 0.0 if self._min is None else self._min
         max_v = 0.0 if self._max is None else self._max
         return f"{min_v};{self.mean};{max_v}"
+
+    # pyc files
