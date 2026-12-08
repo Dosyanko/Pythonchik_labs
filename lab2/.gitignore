@@ -1,0 +1,6 @@
+*.txt
+.venv/
+__pycache__/
+lab0/
+lab1
+versions/
