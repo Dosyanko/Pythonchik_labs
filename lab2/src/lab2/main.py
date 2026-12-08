@@ -25,8 +25,8 @@ def main() -> None:
                 if st is None:
                     st = StationStats(temp_val)
                     stats[station] = st
-
-                st.update(temp_val)
+                else:
+                    st.update(temp_val)
 
     except (FileNotFoundError, IOError, PermissionError) as e:
         print(f"File opening error: {e}", file=sys.stderr)
