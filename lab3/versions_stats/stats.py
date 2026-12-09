@@ -12,7 +12,6 @@ def rounding(total: int, count: int) -> int:
 
 
 class StationStats:
-
     def __init__(self, value: float | int) -> None:
         self._min: float | int = value
         self._max: float | int = value
@@ -76,5 +75,3 @@ class StationStats:
         min_v = 0.0 if self._min is None else self._min
         max_v = 0.0 if self._max is None else self._max
         return f"{min_v};{self.mean};{max_v}"
-
-    # pyc files
