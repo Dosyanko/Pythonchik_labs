@@ -1,6 +1,8 @@
 import os
 import sys
 import timeit
+import csv
+from dataclasses import dataclass
 
 LAB3_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if LAB3_ROOT not in sys.path:
@@ -10,36 +12,95 @@ from versions_stats.stats import StationStats as StatsPlain
 from versions_stats.stats_slots import StationStats as StatsSlots
 
 
-def bench_update(cls, n=1_000_000):
-    s = cls(15)
-    values = [10, -5, 20, 0, 30, -10, 5, 15, 25, -3] * (n // 10 + 1)
+def dict_update(stats, value):
+    st = stats.get("station")
+    if st is None:
+        stats["station"] = [value, value, value, 1]
+    else:
+        if value < st[0]:
+            st[0] = value
+        if value > st[1]:
+            st[1] = value
+        st[2] += value
+        st[3] += 1
 
-    def run():
-        for v in values[:n]:
+
+@dataclass
+class DataClassStats:
+    _min: float = 0.0
+    _max: float = 0.0
+    _sum: float = 0.0
+    _count: int = 1
+
+    def update(self, value: float) -> None:
+        if value < self._min:
+            self._min = value
+        if value > self._max:
+            self._max = value
+        self._sum += value
+        self._count += 1
+
+
+def bench_update(cls_or_fn, n=1_000_000):
+    values = [10, -5, 20, 0, 30, -10, 5, 15, 25, -3] * (n // 10 + 1)
+    values = values[:n]
+
+    if cls_or_fn is dict:
+        stats = {}
+        for v in values:
+            dict_update(stats, v)
+    else:
+        s = cls_or_fn(15.0)
+        for v in values:
             s.update(v)
 
-    run()
-    s = cls(15)
+    def run():
+        if cls_or_fn is dict:
+            stats = {}
+            for v in values:
+                dict_update(stats, v)
+        else:
+            s = cls_or_fn(15.0)
+            for v in values:
+                s.update(v)
 
-    times = timeit.repeat(
-        lambda: [s.update(v) for v in values[:n]],
-        repeat=7,
-        number=1,
-    )
+    run()
+    times = timeit.repeat(run, repeat=7, number=1)
     return min(times) / n * 1e9
 
 
 def main():
     print("Microbenchmark: StationStats update() (ns per call)")
-    print("=" * 50)
-    ns_plain = bench_update(StatsPlain)
-    ns_slots = bench_update(StatsSlots)
-    print(f"{'StationStats (no __slots__)':35s} {ns_plain:8.2f} ns/call")
-    print(f"{'StationStats (__slots__)':35s} {ns_slots:8.2f} ns/call")
-    diff = ns_slots - ns_plain
-    pct = 100 * diff / ns_plain
+    print("=" * 60)
+
+    methods = [
+        ("dict (plain list, v1-dict)", dict),
+        ("StationStats (no __slots__, v2-class)", StatsPlain),
+        ("StationStats (__slots__, v3-slots)", StatsSlots),
+        ("dataclass", DataClassStats),
+    ]
+
+    results = []
+    for name, cls in methods:
+        ns = bench_update(cls)
+        results.append((name, ns))
+        print(f"{name:45s} {ns:8.2f} ns/call")
+
     print()
-    print(f"Difference (__slots__ - plain): {diff:+.2f} ns/call ({pct:+.2f}%)")
+    baseline = results[0][1]
+    for name, ns in results[1:]:
+        diff = ns - baseline
+        pct = 100 * diff / baseline
+        print(f"vs dict baseline: {name:40s} {diff:+.2f} ns/call ({pct:+.2f}%)")
+
+    os.makedirs(results_dir, exist_ok=True)
+    out_path = os.path.join(results_dir, "microbenchmark.csv")
+    with open(out_path, "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["method", "ns_per_call"])
+        for name, ns in results:
+            writer.writerow([name, round(ns, 2)])
+    print(f"\nResults -> {out_path}")
 
 
 if __name__ == "__main__":

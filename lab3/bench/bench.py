@@ -36,7 +36,6 @@ RUNNER = os.path.join(LAB3_ROOT, "bench", "runner.py")
 
 
 def ensure_data_files():
-    """Generate test data files if they do not already exist."""
     from bench.data_gen import generate
 
     os.makedirs(DATA_DIR, exist_ok=True)
@@ -48,10 +47,6 @@ def ensure_data_files():
 
 
 def run_once(version_name, version_script, data_path):
-    """Run a single benchmark iteration.
-
-    Returns (wall_s, cpu_user_s, cpu_sys_s, peak_rss_bytes) or None on error.
-    """
     script = os.path.join(LAB3_ROOT, version_script)
     env = {**os.environ, "PYTHONPATH": LAB3_ROOT}
 

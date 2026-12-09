@@ -7,6 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import pstats
 import seaborn as sns
 
 LAB3_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -49,7 +50,6 @@ def ensure_figures():
 
 
 def chart1_bar_with_error(df_summary):
-    """Время обработки по версиям и размерам файла с разбросом (IQR), лог-шкала по Y."""
     ensure_figures()
     fig, ax = plt.subplots(figsize=(10, 6))
 
@@ -92,7 +92,6 @@ def chart1_bar_with_error(df_summary):
 
 
 def chart2_distribution(df_bench):
-    """Распределение замеров времени по версиям и размерам."""
     ensure_figures()
     fig, ax = plt.subplots(figsize=(10, 6))
 
@@ -136,7 +135,6 @@ def chart2_distribution(df_bench):
 
 
 def chart3_loglog_lines(df_summary):
-    """Масштабирование времени от размера файла в лог-логарифмических координатах."""
     ensure_figures()
     fig, ax = plt.subplots(figsize=(9, 6))
 
@@ -151,7 +149,6 @@ def chart3_loglog_lines(df_summary):
             label=version,
             color=PALETTE[i],
         )
-        # Add value labels at each point
         for _, row in sub.iterrows():
             ax.annotate(
                 f"{row['median_s']:.1f}",
@@ -178,7 +175,6 @@ def chart3_loglog_lines(df_summary):
 
 
 def chart4_facet_grid(df_bench):
-    """Фасетная сетка: время выполнения по версиям и размерам файла."""
     ensure_figures()
     g = sns.catplot(
         data=df_bench,
@@ -201,132 +197,213 @@ def chart4_facet_grid(df_bench):
 
 
 def chart5_heatmap(df_summary):
-    """Тепловая карта медианного времени: версии × размеры файла."""
     ensure_figures()
-    fig, ax = plt.subplots(figsize=(8, 5))
+    import pstats
 
-    pivot = df_summary.pivot_table(
-        index="version", columns="rows", values="median_s", aggfunc="median"
+    BLOCK_MAP = {
+        "<method 'readlines' of '_io._IOBase' objects>": "Чтение файла",
+        "<method 'read' of '_io.BufferedReader' objects>": "Чтение файла",
+        "<built-in method _io.open>": "Чтение файла",
+        "<built-in method _codecs.utf_8_decode>": "Чтение файла",
+        "decode": "Чтение файла",
+        "<method 'split' of 'str' objects>": "Разбор строк",
+        "<method 'strip' of 'str' objects>": "Разбор строк",
+        "<method 'find' of 'bytes' objects>": "Разбор строк",
+        "<method 'split' of 'bytes' objects>": "Разбор строк",
+        "<built-in method builtins.len>": "Разбор строк",
+        "math.floor": "Разбор строк",
+        "<method 'get' of 'dict' objects>": "Агрегация статистики",
+        "update": "Агрегация статистики",
+        "<method 'append' of 'list' objects>": "Агрегация статистики",
+        "<built-in method builtins.sorted>": "Агрегация статистики",
+        "<method 'write' of '_io.TextIOWrapper' objects>": "Вывод результатов",
+        "<built-in method builtins.print>": "Вывод результатов",
+    }
+
+    EXCLUDE = {
+        "main",
+        "<built-in method time.perf_counter>",
+        "<module>",
+        "<method 'disable' of '_lsprof.Profiler' objects>",
+        "<method '__exit__' of '_io._IOBase' objects>",
+        "<built-in method builtins.exec>",
+    }
+
+    records = []
+    for version in VERSION_ORDER:
+        prof_path = os.path.join(RESULTS_DIR, f"{version}.prof")
+        if not os.path.exists(prof_path):
+            continue
+        stats = pstats.Stats(prof_path)
+        version_total = sum(st[2] for st in stats.stats.values())
+        block_time = {}
+        for (file, line, func), (
+            cc,
+            ncalls,
+            tottime,
+            cumtime,
+            callers,
+        ) in stats.stats.items():
+            fname = str(func)
+            if fname in EXCLUDE:
+                continue
+            block = BLOCK_MAP.get(fname)
+            if block is None:
+                continue
+            block_time[block] = block_time.get(block, 0.0) + tottime
+        for block, t in block_time.items():
+            records.append(
+                {
+                    "version": version,
+                    "block": block,
+                    "tottime": t,
+                    "share_pct": 100 * t / version_total if version_total > 0 else 0.0,
+                }
+            )
+
+    prof_df = pd.DataFrame(records)
+    if prof_df.empty:
+        return
+
+    block_order = [
+        "Чтение файла",
+        "Разбор строк",
+        "Агрегация статистики",
+        "Вывод результатов",
+    ]
+    blocks = [b for b in block_order if b in prof_df["block"].values]
+
+    pivot = (
+        prof_df[prof_df["block"].isin(blocks)]
+        .pivot_table(
+            index="block",
+            columns="version",
+            values="share_pct",
+            aggfunc="sum",
+            fill_value=0,
+        )
+        .reindex(index=blocks)
     )
-    pivot = pivot.reindex(index=VERSION_ORDER)
-    pivot.columns = [f"{int(c // 1_000_000)}M" for c in pivot.columns]
+    pivot = pivot.reindex(columns=[v for v in VERSION_ORDER if v in pivot.columns])
 
+    fig, ax = plt.subplots(figsize=(9, 4))
     sns.heatmap(
         pivot,
         annot=True,
-        fmt=".2f",
+        fmt=".1f",
         cmap="YlOrRd",
         ax=ax,
-        cbar_kws={"label": "Время, секунды"},
+        cbar_kws={"label": "Доля времени, % (от общего профилируемого времени)"},
         linewidths=0.5,
         linecolor="gray",
     )
-    ax.set_xlabel("Размер файла")
-    ax.set_ylabel("Версия решения")
-    ax.set_title("Медианное время обработки, секунды (версия × размер файла)")
+    ax.set_xlabel("Версия решения")
+    ax.set_ylabel("Логический блок")
+    ax.set_title("Доля времени профилировщика по логическим блокам (блок × версия)\n")
     fig.tight_layout()
     fig.savefig(os.path.join(FIGURES_DIR, "05_heatmap_time.png"), dpi=150)
     plt.close(fig)
 
 
-def chart6_stacked_bars(df_phases):
-    """Разбиение времени по фазам (чтение/разбор/агрегация/вывод) для m10m."""
+def chart7_scatter(df_summary):
     ensure_figures()
     fig, ax = plt.subplots(figsize=(10, 6))
 
-    sub = df_phases[df_phases["file"] == "m10m"].dropna(
-        subset=["phase_read_s", "phase_parse_s", "phase_agg_s", "phase_out_s"]
-    )
-    sub = sub.groupby("version")[
-        ["phase_read_s", "phase_parse_s", "phase_agg_s", "phase_out_s"]
-    ].median()
-    sub = sub.reindex(VERSION_ORDER)
-
-    versions = sub.index.tolist()
-    x = np.arange(len(versions))
-    phases = ["phase_read_s", "phase_parse_s", "phase_agg_s", "phase_out_s"]
-    labels = ["Чтение", "Разбор", "Агрегация", "Вывод"]
-    colors = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728"]
-
-    bottom = np.zeros(len(versions))
-    for phase, label, color in zip(phases, labels, colors):
-        values = sub[phase].values
-        ax.bar(
-            x,
-            values,
-            width=0.6,
-            bottom=bottom,
-            label=label,
-            color=color,
-            edgecolor="black",
-            linewidth=0.5,
-        )
-        bottom += values
-
-    ax.set_xticks(x)
-    ax.set_xticklabels(versions)
-    ax.set_ylabel("Время, секунд (медиана)")
-    ax.set_xlabel("Версия решения")
-    ax.set_title("Разбиение времени по фазам (файл m10m, медиана по 5 запускам)")
-    ax.legend(title="Фаза")
-    ax.grid(True, axis="y", alpha=0.3)
-    fig.tight_layout()
-    fig.savefig(os.path.join(FIGURES_DIR, "06_stacked_phases.png"), dpi=150)
-    plt.close(fig)
-
-
-def chart7_scatter(df_summary):
-    """Диаграмма рассеяния: память vs время, разные маркеры для размеров файла."""
-    ensure_figures()
-    fig, ax = plt.subplots(figsize=(9, 6))
-
     markers = {1_000_000: "o", 10_000_000: "s", 100_000_000: "^"}
     size_labels = {1_000_000: "1M", 10_000_000: "10M", 100_000_000: "100M"}
+    x_jitter = {"v1-dict": -0.04, "v2-class": 0.0, "v3-slots": 0.04, "v4-chunks": 0.0}
 
     for i, version in enumerate(VERSION_ORDER):
-        sub = df_summary[df_summary["version"] == version]
-        for rows in sorted(sub["rows"].unique()):
-            row = sub[sub["rows"] == rows].iloc[0]
+        sub = df_summary[df_summary["version"] == version].sort_values("rows")
+        xs = []
+        ys = []
+        labels = []
+        for _, row in sub.iterrows():
+            rows = row["rows"]
+            x = row["peak_rss_mb"] + x_jitter[version]
+            y = row["median_s"]
+            xs.append(x)
+            ys.append(y)
+            labels.append(f"{version}\n{size_labels[rows]}")
             ax.scatter(
-                row["peak_rss_mb"],
-                row["median_s"],
-                s=80,
-                label=f"{version} ({size_labels[rows]})" if i == 0 else None,
+                x,
+                y,
+                s=130,
                 color=PALETTE[i],
                 marker=markers[rows],
-                alpha=0.8,
+                alpha=0.85,
                 edgecolors="black",
-                linewidth=0.8,
+                linewidth=1.0,
+                zorder=3,
             )
+            ax.annotate(
+                labels[-1],
+                (x, y),
+                textcoords="offset points",
+                xytext=(6, 6),
+                ha="left",
+                va="bottom",
+                fontsize=7.5,
+                alpha=0.9,
+            )
+        ax.plot(xs, ys, color=PALETTE[i], alpha=0.35, linewidth=1.2, zorder=2)
 
-    # Custom legend: versions by color, file sizes by marker
+    ax.set_yscale("log")
+    ax.set_xlabel("Пиковая память, МБ")
+    ax.set_ylabel("Время, секунд (медиана, лог-шкала)")
+    ax.set_title("Память vs время (цвет = версия, маркер = размер файла)")
+    ax.grid(True, alpha=0.3, which="both")
+
     from matplotlib.lines import Line2D
 
     color_handles = [
-        Line2D([0], [0], marker="o", color="w", label=v,
-               markerfacecolor=PALETTE[i], markersize=10, markeredgecolor="black")
+        Line2D(
+            [0],
+            [0],
+            marker="o",
+            color="w",
+            label=v,
+            markerfacecolor=PALETTE[i],
+            markersize=10,
+            markeredgecolor="black",
+        )
         for i, v in enumerate(VERSION_ORDER)
     ]
     marker_handles = [
-        Line2D([0], [0], marker=m, color="w", label=f"{size_labels[r]} строк",
-               markerfacecolor="gray", markersize=10, markeredgecolor="black")
+        Line2D(
+            [0],
+            [0],
+            marker=m,
+            color="w",
+            label=f"{size_labels[r]} строк",
+            markerfacecolor="gray",
+            markersize=10,
+            markeredgecolor="black",
+        )
         for r, m in markers.items()
     ]
-    first_legend = ax.legend(handles=color_handles, title="Версия", loc="upper left")
-    ax.add_artist(first_legend)
-    ax.legend(handles=marker_handles, title="Размер файла", loc="upper right")
+    leg1 = ax.legend(
+        handles=color_handles,
+        title="Версия",
+        loc="upper left",
+        bbox_to_anchor=(1.02, 1.0),
+        borderaxespad=0.0,
+    )
+    ax.add_artist(leg1)
+    ax.legend(
+        handles=marker_handles,
+        title="Размер файла",
+        loc="lower left",
+        bbox_to_anchor=(1.02, 0.0),
+        borderaxespad=0.0,
+    )
 
-    ax.set_xlabel("Пиковая память, МБ")
-    ax.set_ylabel("Время, секунд (медиана)")
-    ax.set_title("Память vs время (маркер = размер файла)")
-    ax.grid(True, alpha=0.3)
-    fig.tight_layout()
+    fig.subplots_adjust(right=0.76)
     fig.savefig(os.path.join(FIGURES_DIR, "07_scatter_mem_time.png"), dpi=150)
     plt.close(fig)
 
 
 def chart8_time_series():
-    """Загрузка CPU и память во времени для первой и последней версий."""
     ensure_figures()
     fig, ax1 = plt.subplots(figsize=(10, 5))
 
@@ -383,7 +460,6 @@ def chart8_time_series():
 
 
 def chart9_cumulative_speedup(df_summary):
-    """Накопленное ускорение по шагам оптимизации."""
     ensure_figures()
     fig, ax = plt.subplots(figsize=(9, 5))
 
@@ -441,14 +517,12 @@ def main():
     print("  04_facet_grid.png")
     chart5_heatmap(df_summary)
     print("  05_heatmap_time.png")
-    chart6_stacked_bars(df_phases)
-    print("  06_stacked_phases.png")
     chart7_scatter(df_summary)
-    print("  07_scatter_mem_time.png")
+    print("  06_scatter_mem_time.png")
     chart8_time_series()
-    print("  08_time_series_cpu_mem.png")
+    print("  07_time_series_cpu_mem.png")
     chart9_cumulative_speedup(df_summary)
-    print("  09_cumulative_speedup.png")
+    print("  08_cumulative_speedup.png")
 
     print(f"\nAll charts saved to {FIGURES_DIR}")
 
