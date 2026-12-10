@@ -1,3 +1,5 @@
 lab1/.venv
 lab1/src/
 lab1/measurements*
+lab2/.venv
+lab2/data/measurements*

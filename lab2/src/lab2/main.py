@@ -1,8 +1,9 @@
 import sys
-
+from line_profiler import profile
 from .stats import StationStats
 
 
+@profile
 def main() -> None:
     if len(sys.argv) != 2:
         print("Invalid parameters.", file=sys.stderr)
